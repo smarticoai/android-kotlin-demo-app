@@ -2,6 +2,11 @@ package ai.smartico.fakecasino
 
 import ai.smartico.publicapi.Smartico
 import ai.smartico.publicapi.transport.SmarticoOptions
+import ai.smartico.publicapi.transport.SmarticoStorage
+import android.content.Context
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.ProcessLifecycleOwner
 import ai.smartico.publicapi.transport.SmarticoUser
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -143,6 +148,11 @@ object Sdk {
                 val id = (msg["saw_template_id"] as? JsonPrimitive)?.content ?: return@on
                 Smartico.dp("dp:gf_saw&id=$id&standalone=true")
             }
+            // Back in the foreground: reconnect at once instead of waiting for
+            // the next backoff attempt.
+            ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
+                override fun onStart(owner: LifecycleOwner) = Smartico.reconnect()
+            })
             // the canonical "missions/badges changed" push — the only signal
             // needed for live progress (points also move, but that arrives as a
             // separate props push and would just double the fetch)
@@ -159,6 +169,9 @@ object Sdk {
                 brandKey = BRAND_KEY,
                 debug = true,
                 getUser = { SmarticoUser(extUserId = extUserId, hash = demoHash(extUserId)) },
+                // Label settings and the level map survive restarts, so the next
+                // launch sends their hash and the server skips unchanged data.
+                storage = App.appContext?.let { prefsStorage(it) },
             ),
         )
     }
@@ -254,5 +267,14 @@ object Sdk {
             .digest("$user:null:$ts".lowercase().toByteArray())
             .joinToString("") { "%02x".format(it) }
         return "$md5:$ts"
+    }
+
+    private fun prefsStorage(ctx: Context): SmarticoStorage {
+        val prefs = ctx.getSharedPreferences("smartico", Context.MODE_PRIVATE)
+        return object : SmarticoStorage {
+            override fun getItem(key: String) = prefs.getString(key, null)
+            override fun setItem(key: String, value: String) = prefs.edit().putString(key, value).apply()
+            override fun removeItem(key: String) = prefs.edit().remove(key).apply()
+        }
     }
 }

@@ -220,7 +220,7 @@ compute it on their backend).
 
 ```kotlin
 dependencies {
-    implementation("ai.smartico:kotlin-public-api:0.1.0")
+    implementation("ai.smartico:kotlin-public-api:0.1.2")
 }
 ```
 

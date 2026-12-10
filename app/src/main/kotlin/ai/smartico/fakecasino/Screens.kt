@@ -424,7 +424,7 @@ fun MiniGamesScreen(nav: NavHostController) {
         "Mini-games",
         // MatchX and quizzes are separate experiences, not SAW mini-games —
         // the widget renders them differently, so they stay out of this list.
-        load = { Smartico.api.getMiniGames().filterNot { it.saw_game_type in EXCLUDED_MINIGAMES } },
+        load = { Smartico.api.getMiniGames(only_visible = true).filterNot { it.saw_game_type in EXCLUDED_MINIGAMES } },
     ) { g ->
         Card {
             // Custom mini-games ship their art as promo_image and leave
